@@ -18,7 +18,7 @@
         {
           buildInputs =
             (with pkgs; [
-              nodejs_22
+              nodejs_24
               python311
               sqlite
               ffmpeg
