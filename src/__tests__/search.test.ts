@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import type Database from "better-sqlite3";
-import { openDb } from "../db";
-import { search, findSimilar, warmSearchIndex } from "../search";
-import { loadCached, type VecIndex } from "../vec-index";
+import { openDb } from "../db.ts";
+import { search, findSimilar, warmSearchIndex } from "../search.ts";
+import { loadCached, type VecIndex } from "../vec-index.ts";
 
 // e2e tests against the real DB
 let db: Database.Database;

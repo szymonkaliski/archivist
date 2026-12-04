@@ -6,13 +6,13 @@ import { execFileSync } from "child_process";
 import bplist from "bplist-parser";
 import type Database from "better-sqlite3";
 
-import { createLogger } from "../../logger";
-import { sourceThumbsDir } from "../../paths";
+import { createLogger } from "../../logger.ts";
+import { sourceThumbsDir } from "../../paths.ts";
 import type {
   SourceDefinition,
   ScreenshotConfig,
   SearchResult,
-} from "../../types";
+} from "../../types.ts";
 
 const log = createLogger("screenshot");
 

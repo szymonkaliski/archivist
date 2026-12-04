@@ -46,10 +46,8 @@ await build({
 
 console.log("freeze-dry bundled");
 
-// The built output is bundled and chunked by tsup, so a path resolved from
-// import.meta.dirname at runtime does not reliably point anywhere the asset
-// was copied to. Emitting the bundle as a module instead puts it inside the
-// bundle, where it cannot go missing.
+// Emit the browserified bundle as a TypeScript module so callers can import
+// it directly without reading the asset from disk at runtime.
 const bundlePath = path.resolve(
   import.meta.dirname,
   "../src/sources/pinboard/assets/freeze-dry-browserified.js",

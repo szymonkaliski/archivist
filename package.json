@@ -4,12 +4,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsup && vite build --config web/vite.config.ts",
-    "check": "tsc --noEmit",
+    "build": "vite build --config web/vite.config.ts",
+    "check": "tsc --noEmit && tsc --noEmit -p web/tsconfig.json",
     "format": "prettier --write .",
-    "cli": "node dist/cli/index.js",
-    "serve": "node dist/server/index.js",
-    "dev": "concurrently -k \"tsup --watch\" \"vite --config web/vite.config.ts\"",
+    "cli": "node src/cli/index.ts",
+    "serve": "node src/server/index.ts",
+    "dev": "concurrently -k \"node --watch src/server/index.ts\" \"vite --config web/vite.config.ts\"",
     "postinstall": "node scripts/compile-freeze-dry.ts",
     "test": "vitest run"
   },
@@ -50,7 +50,6 @@
     "concurrently": "^9.2.5",
     "esbuild": "^0.27.4",
     "prettier": "^3.9.10",
-    "tsup": "^8.5.1",
     "typescript": "^6.0.3",
     "vite": "^8.3.8",
     "vitest": "^4.1.12"

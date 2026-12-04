@@ -4,18 +4,21 @@ import path from "path";
 import sharp from "sharp";
 import type Database from "better-sqlite3";
 
-import { createLogger } from "../../logger";
-import { sourceAssetsDir, sourceDir, sourceThumbsDir } from "../../paths";
-import type { SourceDefinition, SearchResult } from "../../types";
-import { fetchWithDeadline, describeFetchError } from "../../http";
-import { assertDeletionSafe, selectUnreferencedFiles } from "../../validation";
+import { createLogger } from "../../logger.ts";
+import { sourceAssetsDir, sourceDir, sourceThumbsDir } from "../../paths.ts";
+import type { SourceDefinition, SearchResult } from "../../types.ts";
+import { fetchWithDeadline, describeFetchError } from "../../http.ts";
+import {
+  assertDeletionSafe,
+  selectUnreferencedFiles,
+} from "../../validation.ts";
 import {
   crawlBoards,
   crawlPinMetadata,
   withSession,
   type CrawledPin,
   type CrawledPinWithMetadata,
-} from "./crawler";
+} from "./crawler.ts";
 
 const log = createLogger("pinterest");
 

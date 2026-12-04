@@ -3,8 +3,8 @@ import path from "path";
 import { Index, MetricKind, ScalarKind } from "usearch";
 import type Database from "better-sqlite3";
 
-import { DATA_DIR } from "./paths";
-import { createLogger } from "./logger";
+import { DATA_DIR } from "./paths.ts";
+import { createLogger } from "./logger.ts";
 
 const log = createLogger("vec-index");
 

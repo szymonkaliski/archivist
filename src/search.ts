@@ -1,8 +1,8 @@
 import type Database from "better-sqlite3";
 
-import { SOURCES } from "./sources/registry";
-import type { SearchResult, SourceDefinition, SourceKind } from "./types";
-import type { VecIndex } from "./vec-index";
+import { SOURCES } from "./sources/registry.ts";
+import type { SearchResult, SourceDefinition, SourceKind } from "./types.ts";
+import type { VecIndex } from "./vec-index.ts";
 
 const RRF_K = 60;
 

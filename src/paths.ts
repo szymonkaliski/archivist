@@ -1,7 +1,7 @@
 import envPaths from "env-paths";
 import fs from "fs";
 import path from "path";
-import type { SourceKind } from "./types";
+import type { SourceKind } from "./types.ts";
 
 const paths = envPaths("archivist", { suffix: "" });
 

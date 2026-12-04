@@ -7,7 +7,7 @@ import {
   IMAGE_MIME_TYPES,
   buildAllowedRoots,
   resolveServedFile,
-} from "../server/files";
+} from "../server/files.ts";
 
 const tempDirs: string[] = [];
 

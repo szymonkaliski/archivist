@@ -1,7 +1,7 @@
 import fs from "fs";
-import { CONFIG_FILE, ensureDirs } from "./paths";
-import { createLogger } from "./logger";
-import type { AppConfig, SourceKind, SourceConfigMap } from "./types";
+import { CONFIG_FILE, ensureDirs } from "./paths.ts";
+import { createLogger } from "./logger.ts";
+import type { AppConfig, SourceKind, SourceConfigMap } from "./types.ts";
 
 const log = createLogger("config");
 

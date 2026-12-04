@@ -5,7 +5,7 @@ import {
   redirectedToRoot,
   savePage,
   tryArchiveToday,
-} from "../sources/pinboard/fetcher";
+} from "../sources/pinboard/fetcher.ts";
 
 describe("redirectedToRoot", () => {
   it("keeps redirects from a path to query-routed or hash-routed pages", () => {

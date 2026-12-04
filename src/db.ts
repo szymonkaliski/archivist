@@ -1,7 +1,7 @@
 import Database from "better-sqlite3";
-import { DB_PATH, ensureDirs } from "./paths";
-import { SOURCES } from "./sources/registry";
-import type { SourceDefinition } from "./types";
+import { DB_PATH, ensureDirs } from "./paths.ts";
+import { SOURCES } from "./sources/registry.ts";
+import type { SourceDefinition } from "./types.ts";
 
 const sourceSetupStatements = (source: SourceDefinition): string[] => {
   const table = source.dataTable;

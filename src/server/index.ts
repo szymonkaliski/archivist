@@ -2,20 +2,20 @@ import express from "express";
 import fs from "fs";
 import path from "path";
 
-import { createLogger } from "../logger";
-import { CONFIG_FILE, loadConfig } from "../config";
-import { openDb } from "../db";
-import { sourceAssetsDir, sourceFrozenDir, sourceThumbsDir } from "../paths";
-import { search, findSimilar, warmSearchIndex } from "../search";
-import type { SourceKind } from "../types";
-import { SOURCES } from "../sources/registry";
-import { loadCached } from "../vec-index";
+import { createLogger } from "../logger.ts";
+import { CONFIG_FILE, loadConfig } from "../config.ts";
+import { openDb } from "../db.ts";
+import { sourceAssetsDir, sourceFrozenDir, sourceThumbsDir } from "../paths.ts";
+import { search, findSimilar, warmSearchIndex } from "../search.ts";
+import type { SourceKind } from "../types.ts";
+import { SOURCES } from "../sources/registry.ts";
+import { loadCached } from "../vec-index.ts";
 import {
   IMAGE_MIME_TYPES,
   buildAllowedRoots,
   resolveServedFile,
   type AllowedRoots,
-} from "./files";
+} from "./files.ts";
 
 const log = createLogger("server");
 const app = express();

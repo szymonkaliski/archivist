@@ -5,15 +5,15 @@ import puppeteer from "puppeteer-extra";
 import StealthPlugin from "puppeteer-extra-plugin-stealth";
 import { z } from "zod";
 
-import { createLogger } from "../../logger";
-import { sourceSessionDir } from "../../paths";
-import type { PinterestConfig } from "../../types";
-import { withRetry } from "../../retry";
+import { createLogger } from "../../logger.ts";
+import { sourceSessionDir } from "../../paths.ts";
+import type { PinterestConfig } from "../../types.ts";
+import { withRetry } from "../../retry.ts";
 import {
   formatZodError,
   nonEmptyString,
   verifyPageSelectors,
-} from "../../validation";
+} from "../../validation.ts";
 
 const log = createLogger("pinterest");
 

@@ -4,22 +4,26 @@ import sharp from "sharp";
 import type Database from "better-sqlite3";
 import { z } from "zod";
 
-import { createLogger } from "../../logger";
+import { createLogger } from "../../logger.ts";
 import {
   sourceAssetsDir,
   sourceFrozenDir,
   sourceThumbsDir,
   sourceDir,
-} from "../../paths";
-import type { SourceDefinition, SearchResult } from "../../types";
-import { withRetry } from "../../retry";
-import { fetchWithDeadline, describeFetchError } from "../../http";
+} from "../../paths.ts";
+import type { SourceDefinition, SearchResult } from "../../types.ts";
+import { withRetry } from "../../retry.ts";
+import { fetchWithDeadline, describeFetchError } from "../../http.ts";
 import {
   assertDeletionSafe,
   formatZodError,
   selectUnreferencedFiles,
-} from "../../validation";
-import { fetchLinks, type PinboardLink, type FetcherResult } from "./fetcher";
+} from "../../validation.ts";
+import {
+  fetchLinks,
+  type PinboardLink,
+  type FetcherResult,
+} from "./fetcher.ts";
 
 const log = createLogger("pinboard");
 

@@ -1,5 +1,3 @@
-declare module "*.css" {}
-
 declare module "chrome-cookies-secure" {
   export function getCookies(
     url: string,

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   matchesBoardFeedUrl,
   PIN_PAGINATE,
-} from "../sources/pinterest/crawler";
+} from "../sources/pinterest/crawler.ts";
 
 const runPinPaginate = (
   firstUrl: string,

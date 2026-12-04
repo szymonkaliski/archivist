@@ -4,15 +4,15 @@ import path from "path";
 import type Database from "better-sqlite3";
 import { describe, it, expect, afterEach } from "vitest";
 
-import { openDb } from "../db";
+import { openDb } from "../db.ts";
 import {
   search,
   findSimilar,
   warmSearchIndex,
   type SearchOptions,
-} from "../search";
-import { SOURCES } from "../sources/registry";
-import type { VecIndex } from "../vec-index";
+} from "../search.ts";
+import { SOURCES } from "../sources/registry.ts";
+import type { VecIndex } from "../vec-index.ts";
 
 const tempDirs: string[] = [];
 

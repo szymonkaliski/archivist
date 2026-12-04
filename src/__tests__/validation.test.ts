@@ -7,7 +7,7 @@ import {
   parseWithSchema,
   selectUnreferencedFiles,
   verifyPageSelectors,
-} from "../validation";
+} from "../validation.ts";
 import {
   BoardFeedPinSchema,
   extractPinMetadata,
@@ -15,9 +15,12 @@ import {
   selectPinImages,
   toCrawledPin,
   validateBoardFeedResult,
-} from "../sources/pinterest/crawler";
-import { PinboardLinkSchema } from "../sources/pinboard/index";
-import { ArenaBlockSchema, ArenaChannelSchema } from "../sources/arena/index";
+} from "../sources/pinterest/crawler.ts";
+import { PinboardLinkSchema } from "../sources/pinboard/index.ts";
+import {
+  ArenaBlockSchema,
+  ArenaChannelSchema,
+} from "../sources/arena/index.ts";
 
 const makeDomPage = (html: string, url = "https://pinterest.com/test") => {
   const dom = new JSDOM(html, { url, runScripts: "outside-only" });

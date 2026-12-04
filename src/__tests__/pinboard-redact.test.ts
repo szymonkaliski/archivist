@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { redactToken } from "../sources/pinboard/index";
+import { redactToken } from "../sources/pinboard/index.ts";
 
 // shaped like a real token (username + ":" + 20 hex) but not one
 const SECRET = "0000AAAA1111BBBB2222";

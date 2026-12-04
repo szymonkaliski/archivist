@@ -6,11 +6,11 @@ import path from "path";
 import puppeteer, { type Browser, type Page } from "puppeteer";
 import { JSDOM } from "jsdom";
 
-import { createLogger } from "../../logger";
-import { sourceAssetsDir, sourceFrozenDir } from "../../paths";
-import { fetchWithDeadline } from "../../http";
-import { withRetry, type Attempt } from "../../retry";
-import { FREEZE_DRY_SRC } from "./assets/freeze-dry-source";
+import { createLogger } from "../../logger.ts";
+import { sourceAssetsDir, sourceFrozenDir } from "../../paths.ts";
+import { fetchWithDeadline } from "../../http.ts";
+import { withRetry, type Attempt } from "../../retry.ts";
+import { FREEZE_DRY_SRC } from "./assets/freeze-dry-source.ts";
 
 const log = createLogger("pinboard");
 

@@ -7,12 +7,12 @@ import type Database from "better-sqlite3";
 
 const execFileAsync = promisify(execFile);
 
-import { createLogger } from "../../logger";
-import { sourceAssetsDir, sourceThumbsDir } from "../../paths";
-import type { SourceDefinition, SearchResult } from "../../types";
-import { withRetry } from "../../retry";
-import { fetchWithDeadline, describeFetchError } from "../../http";
-import { assertDeletionSafe, parseWithSchema } from "../../validation";
+import { createLogger } from "../../logger.ts";
+import { sourceAssetsDir, sourceThumbsDir } from "../../paths.ts";
+import type { SourceDefinition, SearchResult } from "../../types.ts";
+import { withRetry } from "../../retry.ts";
+import { fetchWithDeadline, describeFetchError } from "../../http.ts";
+import { assertDeletionSafe, parseWithSchema } from "../../validation.ts";
 import { z } from "zod";
 
 const log = createLogger("arena");

@@ -1,4 +1,4 @@
-import type { createLogger } from "./logger";
+import type { createLogger } from "./logger.ts";
 
 type Logger = ReturnType<typeof createLogger>;
 

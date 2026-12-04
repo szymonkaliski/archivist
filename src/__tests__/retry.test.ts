@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { withRetry, type Attempt } from "../retry";
+import { withRetry, type Attempt } from "../retry.ts";
 
 const log = { warn: vi.fn() } as any;
 

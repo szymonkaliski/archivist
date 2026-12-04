@@ -2,14 +2,14 @@ import fs from "fs";
 import { spawn } from "child_process";
 import Yargs from "yargs";
 
-import { createLogger } from "../logger";
-import { loadConfig, configuredSources, CONFIG_FILE } from "../config";
-import { openDb } from "../db";
-import { SOURCES } from "../sources/registry";
-import { search } from "../search";
-import { generateEmbeddings, type EmbedItem } from "../embeddings";
-import { buildAndSave } from "../vec-index";
-import { ensureDirs } from "../paths";
+import { createLogger } from "../logger.ts";
+import { loadConfig, configuredSources, CONFIG_FILE } from "../config.ts";
+import { openDb } from "../db.ts";
+import { SOURCES } from "../sources/registry.ts";
+import { search } from "../search.ts";
+import { generateEmbeddings, type EmbedItem } from "../embeddings.ts";
+import { buildAndSave } from "../vec-index.ts";
+import { ensureDirs } from "../paths.ts";
 
 const log = createLogger("cli");
 

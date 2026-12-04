@@ -2,8 +2,8 @@ import type Database from "better-sqlite3";
 import fs from "fs";
 import sharp from "sharp";
 
-import { createLogger } from "./logger";
-import { MODEL_CACHE_DIR } from "./paths";
+import { createLogger } from "./logger.ts";
+import { MODEL_CACHE_DIR } from "./paths.ts";
 
 const log = createLogger("embeddings");
 
