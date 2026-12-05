@@ -1,11 +1,10 @@
 {
-  inputs.nixpkgs.url = "github:nixos/nixpkgs/nixos-26.05";
+  inputs.nixpkgs.url = "github:nixos/nixpkgs/nixos-26.11";
 
   outputs = { self, nixpkgs }:
   let
     systems = [
       "aarch64-darwin"
-      "x86_64-darwin"
       "x86_64-linux"
       "aarch64-linux"
     ];
@@ -23,12 +22,12 @@
               sqlite
               ffmpeg
             ])
-            ++ lib.optionals stdenv.isLinux (with pkgs; [
+            ++ lib.optionals stdenv.hostPlatform.isLinux (with pkgs; [
               chromium
               attr
             ]);
         }
-        // lib.optionalAttrs stdenv.isLinux {
+        // lib.optionalAttrs stdenv.hostPlatform.isLinux {
           PUPPETEER_SKIP_DOWNLOAD = "true";
           PUPPETEER_EXECUTABLE_PATH = "${pkgs.chromium}/bin/chromium";
         }
