@@ -24,6 +24,7 @@ export interface ScreenshotConfig {
 export interface ArenaConfig {
   accessToken: string;
   concurrency?: number;
+  appendOnly?: boolean;
 }
 
 export type SourceConfigMap = {

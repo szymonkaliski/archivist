@@ -118,9 +118,7 @@ const richTextToPlain = (
   return value.plain || value.markdown || null;
 };
 
-interface ArenaDbRow {
-  global_id: string;
-  block_id: number;
+interface ArenaMetadata {
   title: string | null;
   description: string | null;
   content: string | null;
@@ -128,10 +126,68 @@ interface ArenaDbRow {
   block_class: string;
   connected_at: string;
   channels: string;
+}
+
+interface ArenaDbRow extends ArenaMetadata {
+  global_id: string;
+  block_id: number;
   filename: string | null;
   width: number;
   height: number;
 }
+
+interface CrawledBlock {
+  block: ArenaBlock;
+  channels: Set<string>;
+  connectedAt: string;
+}
+
+const buildMetadata = (entry: CrawledBlock): ArenaMetadata => ({
+  title: entry.block.title || null,
+  description: richTextToPlain(entry.block.description),
+  content: richTextToPlain(entry.block.content),
+  source_url: entry.block.source?.url || null,
+  block_class: entry.block.type,
+  connected_at: entry.connectedAt,
+  channels: [...entry.channels].sort().join("\t"),
+});
+
+const metadataChanged = (row: ArenaDbRow, next: ArenaMetadata): boolean =>
+  row.title !== next.title ||
+  row.description !== next.description ||
+  row.content !== next.content ||
+  row.source_url !== next.source_url ||
+  row.block_class !== next.block_class ||
+  row.connected_at !== next.connected_at ||
+  row.channels !== next.channels;
+
+const buildEmbeddingText = (
+  row: Pick<
+    ArenaMetadata,
+    "title" | "description" | "content" | "source_url" | "channels"
+  >,
+): string =>
+  [row.title, row.description, row.content, row.source_url, row.channels]
+    .filter(Boolean)
+    .join(" ");
+
+const thumbPathForFilename = (filename: string): string =>
+  path.join(THUMBS_PATH, path.parse(filename).name + ".png");
+
+const downloadBlockAsset = async (
+  blockId: number,
+  block: ArenaBlock,
+): Promise<{ filename: string; width: number; height: number } | null> => {
+  const isVideo = block.attachment?.content_type?.startsWith("video/");
+  if (isVideo && block.attachment) {
+    const gif = await downloadAttachmentAsGif(block.attachment.url, blockId);
+    if (gif) return gif;
+  }
+  if (block.image?.src) {
+    return downloadImage(block.image.src, blockId);
+  }
+  return null;
+};
 
 const API_ATTEMPTS = 6;
 const DOWNLOAD_ATTEMPTS = 3;
@@ -474,8 +530,7 @@ const createThumbnails = async (db: Database.Database) => {
     const inputPath = path.join(ASSETS_PATH, filename);
     if (!fs.existsSync(inputPath)) continue;
 
-    const outputName = path.parse(filename).name + ".png";
-    const outputPath = path.join(THUMBS_PATH, outputName);
+    const outputPath = thumbPathForFilename(filename);
 
     if (!fs.existsSync(outputPath)) {
       log.info(`making thumbnail for ${inputPath} -> ${outputPath}`);
@@ -550,8 +605,7 @@ const arena: SourceDefinition<"arena"> = {
     }
 
     // fetch all blocks with their channel membership
-    const blockChannels = new Map<number, Set<string>>();
-    const blockData = new Map<number, ArenaBlock>();
+    const crawled = new Map<number, CrawledBlock>();
 
     for (const channel of channels) {
       log.info(
@@ -560,161 +614,210 @@ const arena: SourceDefinition<"arena"> = {
       const blocks = await fetchChannelBlocks(channel, config.accessToken);
 
       for (const block of blocks) {
-        if (!blockChannels.has(block.id)) {
-          blockChannels.set(block.id, new Set());
-        }
-        blockChannels.get(block.id)!.add(channel.title);
-
-        if (!blockData.has(block.id)) {
-          blockData.set(block.id, block);
+        // A block in multiple channels carries a different connection timestamp
+        // per channel. Keep the latest so connected_at stays deterministic across
+        // channel ordering changes.
+        const connectedAt = block.connection?.connected_at || block.created_at;
+        const entry = crawled.get(block.id);
+        if (entry) {
+          entry.channels.add(channel.title);
+          if (connectedAt > entry.connectedAt) entry.connectedAt = connectedAt;
+        } else {
+          crawled.set(block.id, {
+            block,
+            channels: new Set([channel.title]),
+            connectedAt,
+          });
         }
       }
     }
 
-    log.info(`total unique blocks: ${blockData.size}`);
+    log.info(`total unique blocks: ${crawled.size}`);
 
-    const existingIds = new Set(dbRows.map((r) => r.block_id));
-    const crawledIds = new Set(blockData.keys());
+    const existingById = new Map(dbRows.map((r) => [r.block_id, r]));
 
-    // remove blocks no longer in any channel
-    const removedRows = dbRows.filter((r) => !crawledIds.has(r.block_id));
-    if (removedRows.length > 0) {
-      assertDeletionSafe("arena", dbRows.length, removedRows.length);
-      const remove = db.prepare("DELETE FROM arena WHERE block_id = ?");
-      for (const row of removedRows) {
-        if (row.filename) {
-          const filePath = path.join(ASSETS_PATH, row.filename);
-          if (fs.existsSync(filePath)) {
-            log.info(`unlinking ${filePath}`);
-            fs.unlinkSync(filePath);
+    // remove blocks no longer in any channel unless appendOnly is enabled
+    let removedCount = 0;
+    if (config.appendOnly) {
+      log.info("appendOnly mode, skipping removals");
+    } else {
+      const removedRows = dbRows.filter((r) => !crawled.has(r.block_id));
+      if (removedRows.length > 0) {
+        assertDeletionSafe("arena", dbRows.length, removedRows.length);
+        const removeBlock = db.prepare("DELETE FROM arena WHERE block_id = ?");
+        const removeImgEmb = db.prepare(
+          "DELETE FROM embeddings WHERE global_id = ?",
+        );
+        const removeTxtEmb = db.prepare(
+          "DELETE FROM text_embeddings WHERE global_id = ?",
+        );
+        db.transaction((rows: ArenaDbRow[]) => {
+          for (const row of rows) {
+            removeBlock.run(row.block_id);
+            removeImgEmb.run(row.global_id);
+            removeTxtEmb.run(row.global_id);
           }
-          const thumbPath = path.join(
-            THUMBS_PATH,
-            path.parse(row.filename).name + ".png",
-          );
-          if (fs.existsSync(thumbPath)) fs.unlinkSync(thumbPath);
+        })(removedRows);
+        for (const row of removedRows) {
+          if (row.filename) {
+            const filePath = path.join(ASSETS_PATH, row.filename);
+            if (fs.existsSync(filePath)) {
+              log.info(`unlinking ${filePath}`);
+              fs.unlinkSync(filePath);
+            }
+            const thumb = thumbPathForFilename(row.filename);
+            if (fs.existsSync(thumb)) fs.unlinkSync(thumb);
+          }
         }
+        removedCount = removedRows.length;
+        log.info(`removed ${removedCount} blocks`);
       }
-      db.transaction((ids: number[]) => {
-        for (const id of ids) remove.run(id);
-      })(removedRows.map((r) => r.block_id));
-      log.info(`removed ${removedRows.length} blocks`);
     }
 
     // A block whose download failed is stored with a null filename, so blocks
     // that should carry an asset but have none are retried on later runs
     // instead of staying imageless for good.
-    const missingAsset = new Set(
-      dbRows
-        .filter(
-          (r) =>
-            !r.filename || !fs.existsSync(path.join(ASSETS_PATH, r.filename)),
-        )
-        .map((r) => r.block_id),
-    );
     const expectsAsset = (block: ArenaBlock): boolean =>
       !!block.image?.src ||
       !!block.attachment?.content_type?.startsWith("video/");
-
-    const entries = [...blockData.entries()];
-    const freshBlocks = entries.filter(([id]) => !existingIds.has(id));
-    const assetRetryBlocks = entries.filter(
-      ([id, block]) =>
-        existingIds.has(id) && missingAsset.has(id) && expectsAsset(block),
-    );
-    const newBlocks = [...freshBlocks, ...assetRetryBlocks];
-
-    log.info(
-      `new blocks to fetch: ${freshBlocks.length} / retrying missing assets: ${assetRetryBlocks.length}`,
-    );
-
-    const insert = db.prepare(
-      `INSERT OR REPLACE INTO arena (global_id, block_id, title, description, content, source_url, block_class, connected_at, channels, filename, width, height)
-       VALUES (:global_id, :block_id, :title, :description, :content, :source_url, :block_class, :connected_at, :channels, :filename, :width, :height)`,
-    );
-
-    const concurrency = config.concurrency ?? 5;
-    const queue = [...newBlocks];
-    const results: ArenaDbRow[] = [];
-
-    const workers = Array.from({ length: concurrency }, async () => {
-      while (queue.length > 0) {
-        const [blockId, block] = queue.shift()!;
-        const channelNames = [...(blockChannels.get(blockId) || [])].join("\t");
-
-        let filename: string | null = null;
-        let width = 0;
-        let height = 0;
-
-        const isVideo = block.attachment?.content_type?.startsWith("video/");
-        let downloaded: {
-          filename: string;
-          width: number;
-          height: number;
-        } | null = null;
-
-        if (isVideo && block.attachment) {
-          downloaded = await downloadAttachmentAsGif(
-            block.attachment.url,
-            blockId,
-          );
-        }
-        if (!downloaded && block.image?.src) {
-          downloaded = await downloadImage(block.image.src, blockId);
-        }
-        if (downloaded) {
-          filename = downloaded.filename;
-          width = downloaded.width;
-          height = downloaded.height;
-        } else if (existingIds.has(blockId)) {
-          continue;
-        }
-
-        results.push({
-          global_id: globalId(blockId),
-          block_id: blockId,
-          title: block.title || null,
-          description: richTextToPlain(block.description),
-          content: richTextToPlain(block.content),
-          source_url: block.source?.url || null,
-          block_class: block.type,
-          connected_at: block.connection?.connected_at || block.created_at,
-          channels: channelNames,
-          filename,
-          width,
-          height,
-        });
-      }
-    });
-
-    await Promise.all(workers);
-
-    db.transaction((rows: ArenaDbRow[]) => {
-      for (const row of rows) insert.run(row);
-    })(results);
-
-    // update channel membership for existing blocks
-    const updateChannels = db.prepare(
-      "UPDATE arena SET channels = :channels WHERE block_id = :block_id",
-    );
-    const existingBlocks = dbRows.filter((r) => crawledIds.has(r.block_id));
-    let updatedCount = 0;
-    for (const row of existingBlocks) {
-      const newChannels = [...(blockChannels.get(row.block_id) || [])].join(
-        "\t",
+    const hasAsset = (row: ArenaDbRow): boolean =>
+      Boolean(
+        row.filename && fs.existsSync(path.join(ASSETS_PATH, row.filename)),
       );
-      if (newChannels !== row.channels) {
-        updateChannels.run({ channels: newChannels, block_id: row.block_id });
-        updatedCount++;
+
+    const downloadQueue: [number, ArenaBlock][] = [];
+    let freshCount = 0;
+    let retryCount = 0;
+
+    for (const [blockId, { block }] of crawled) {
+      const existing = existingById.get(blockId);
+      if (!existing) {
+        freshCount++;
+        if (expectsAsset(block)) downloadQueue.push([blockId, block]);
+      } else if (expectsAsset(block) && !hasAsset(existing)) {
+        retryCount++;
+        downloadQueue.push([blockId, block]);
       }
     }
-    if (updatedCount > 0) {
-      log.info(`updated channel membership for ${updatedCount} blocks`);
+
+    log.info(
+      `new blocks to fetch: ${freshCount} / retrying missing assets: ${retryCount}`,
+    );
+
+    const downloadedAssets = new Map<
+      number,
+      { filename: string; width: number; height: number }
+    >();
+    const concurrency = config.concurrency ?? 5;
+    await Promise.all(
+      Array.from({ length: concurrency }, async () => {
+        while (downloadQueue.length > 0) {
+          const [blockId, block] = downloadQueue.shift()!;
+          const asset = await downloadBlockAsset(blockId, block);
+          if (asset) downloadedAssets.set(blockId, asset);
+        }
+      }),
+    );
+
+    const writeOps: {
+      row: ArenaDbRow;
+      clearImgEmb: boolean;
+      clearTxtEmb: boolean;
+    }[] = [];
+    const staleThumbs: string[] = [];
+    let insertedCount = 0;
+    let updatedCount = 0;
+    let retriedAssetCount = 0;
+
+    for (const [blockId, entry] of crawled) {
+      const existing = existingById.get(blockId);
+      const next = buildMetadata(entry);
+      const asset = downloadedAssets.get(blockId);
+
+      if (!existing) {
+        insertedCount++;
+        writeOps.push({
+          row: {
+            global_id: globalId(blockId),
+            block_id: blockId,
+            ...next,
+            filename: asset?.filename ?? null,
+            width: asset?.width ?? 0,
+            height: asset?.height ?? 0,
+          },
+          clearImgEmb: false,
+          clearTxtEmb: false,
+        });
+        continue;
+      }
+
+      const metaChanged = metadataChanged(existing, next);
+      if (!metaChanged && !asset) continue;
+
+      if (metaChanged) updatedCount++;
+      if (asset) {
+        retriedAssetCount++;
+        staleThumbs.push(thumbPathForFilename(asset.filename));
+      }
+
+      writeOps.push({
+        row: {
+          global_id: existing.global_id,
+          block_id: blockId,
+          ...next,
+          filename: asset ? asset.filename : existing.filename,
+          width: asset ? asset.width : existing.width,
+          height: asset ? asset.height : existing.height,
+        },
+        clearImgEmb: Boolean(asset),
+        clearTxtEmb:
+          metaChanged &&
+          buildEmbeddingText(existing) !== buildEmbeddingText(next),
+      });
+    }
+
+    if (writeOps.length > 0) {
+      const upsert = db.prepare(
+        `INSERT INTO arena (global_id, block_id, title, description, content, source_url, block_class, connected_at, channels, filename, width, height)
+         VALUES (:global_id, :block_id, :title, :description, :content, :source_url, :block_class, :connected_at, :channels, :filename, :width, :height)
+         ON CONFLICT(global_id) DO UPDATE SET
+           title = excluded.title,
+           description = excluded.description,
+           content = excluded.content,
+           source_url = excluded.source_url,
+           block_class = excluded.block_class,
+           connected_at = excluded.connected_at,
+           channels = excluded.channels,
+           filename = excluded.filename,
+           width = excluded.width,
+           height = excluded.height`,
+      );
+      const removeImgEmb = db.prepare(
+        "DELETE FROM embeddings WHERE global_id = ?",
+      );
+      const removeTxtEmb = db.prepare(
+        "DELETE FROM text_embeddings WHERE global_id = ?",
+      );
+      db.transaction((ops: typeof writeOps) => {
+        for (const { row, clearImgEmb, clearTxtEmb } of ops) {
+          upsert.run(row);
+          if (clearImgEmb) removeImgEmb.run(row.global_id);
+          if (clearTxtEmb) removeTxtEmb.run(row.global_id);
+        }
+      })(writeOps);
+      for (const thumb of staleThumbs) {
+        if (fs.existsSync(thumb)) fs.unlinkSync(thumb);
+      }
+      if (updatedCount > 0) {
+        log.info(`updated metadata for ${updatedCount} blocks`);
+      }
     }
 
     await createThumbnails(db);
 
-    log.info(`inserted ${results.length} blocks`);
+    log.info(
+      `reconciled arena: inserted ${insertedCount}, updated ${updatedCount}, retried assets ${retriedAssetCount}, removed ${removedCount}`,
+    );
   },
 
   toSearchResult(row): SearchResult {
@@ -725,8 +828,7 @@ const arena: SourceDefinition<"arena"> = {
     let thumbImg = "";
     if (hasImage) {
       img = path.join(ASSETS_PATH, r.filename);
-      const thumbname = path.parse(r.filename).name + ".png";
-      thumbImg = path.join(THUMBS_PATH, thumbname);
+      thumbImg = thumbPathForFilename(r.filename);
     }
 
     const link = r.source_url || `https://www.are.na/block/${r.block_id}`;
@@ -742,23 +844,21 @@ const arena: SourceDefinition<"arena"> = {
       meta: {
         source: "arena",
         title: r.title || undefined,
-        note: r.description || r.content || undefined,
+        note:
+          [r.description, r.content].filter(Boolean).join("\n\n") || undefined,
         tags: r.channels ? r.channels.split("\t").filter(Boolean) : [],
       },
     };
   },
 
   embeddingText(row): string {
-    const r = row as Record<string, any>;
-    return [r.title, r.description, r.content, r.source_url, r.channels]
-      .filter(Boolean)
-      .join(" ");
+    return buildEmbeddingText(row as unknown as ArenaMetadata);
   },
 
   thumbPath(row): string {
     const r = row as Record<string, any>;
     if (!r.filename) return "";
-    return path.join(THUMBS_PATH, path.parse(r.filename).name + ".png");
+    return thumbPathForFilename(r.filename);
   },
 };
 
