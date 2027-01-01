@@ -4,7 +4,7 @@ import Yargs from "yargs";
 
 import { createLogger } from "../logger.ts";
 import { loadConfig, configuredSources, CONFIG_FILE } from "../config.ts";
-import { openDb } from "../db.ts";
+import { checkpointDb, openDb } from "../db.ts";
 import { SOURCES } from "../sources/registry.ts";
 import { search } from "../search.ts";
 import { generateEmbeddings, type EmbedItem } from "../embeddings.ts";
@@ -81,6 +81,7 @@ if (TYPE === "config") {
       }
     }
     buildAndSave(db);
+    checkpointDb(db);
     db.close();
     process.exit(0);
   })();

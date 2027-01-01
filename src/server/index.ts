@@ -220,3 +220,16 @@ const server = app.listen(PORT, () => {
 });
 server.keepAliveTimeout = 65_000;
 server.headersTimeout = 66_000;
+
+const shutdown = (): void => {
+  server.close(() => {
+    db.close();
+    process.exit(0);
+  });
+  setTimeout(() => {
+    db.close();
+    process.exit(0);
+  }, 2000).unref();
+};
+process.on("SIGTERM", shutdown);
+process.on("SIGINT", shutdown);

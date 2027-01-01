@@ -71,8 +71,13 @@ export const openDb = (
   if (!readonly) {
     db.pragma("journal_mode = WAL");
     db.pragma("synchronous = NORMAL");
+    db.pragma("journal_size_limit = 8388608");
     db.pragma("recursive_triggers = ON");
     db.exec(buildSchema());
   }
   return db;
+};
+
+export const checkpointDb = (db: Database.Database): void => {
+  db.pragma("wal_checkpoint(TRUNCATE)");
 };
