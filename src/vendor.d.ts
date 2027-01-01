@@ -1,11 +1,3 @@
-declare module "chrome-cookies-secure" {
-  export function getCookies(
-    url: string,
-    format: string,
-    callback: (err: any, cookies: any[]) => void,
-  ): void;
-}
-
 declare module "puppeteer-extra" {
   import type { Browser } from "puppeteer";
   const puppeteer: {
